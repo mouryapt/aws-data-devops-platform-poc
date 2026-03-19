@@ -1,0 +1,53 @@
+groups:
+  - name: aws_data_pipeline_alerts
+    interval: 60s
+    rules:
+      - alert: DataPipelineThroughputLow
+        expr: aws_data_pipeline_records_processed_total < 100
+        for: 10m
+        labels:
+          severity: warning
+          team: data-platform
+        annotations:
+          summary: "Data pipeline throughput below threshold"
+          description: "Pipeline {{ $labels.job }} processed {{ $value }} records in the last 10 minutes (threshold: 100)"
+
+      - alert: LambdaErrorRateHigh
+        expr: rate(aws_lambda_errors_total[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          team: data-platform
+        annotations:
+          summary: "Lambda trigger error rate too high"
+          description: "Lambda function error rate is {{ $value | humanizePercentage }} (threshold: 5%)"
+
+      - alert: GlueJobFailed
+        expr: aws_glue_job_run_status{status="FAILED"} == 1
+        for: 0m
+        labels:
+          severity: critical
+          team: data-platform
+        annotations:
+          summary: "Glue ETL job failed"
+          description: "Glue job {{ $labels.job_name }} run {{ $labels.run_id }} failed"
+
+      - alert: S3IngestStalled
+        expr: rate(aws_s3_put_requests_total[30m]) == 0
+        for: 30m
+        labels:
+          severity: warning
+          team: data-platform
+        annotations:
+          summary: "No new data ingested into S3 data lake"
+          description: "S3 bucket {{ $labels.bucket }} has had no PUT requests in 30 minutes"
+
+      - alert: RDSConnectionsHigh
+        expr: aws_rds_database_connections > 80
+        for: 5m
+        labels:
+          severity: warning
+          team: data-platform
+        annotations:
+          summary: "RDS connection count approaching limit"
+          description: "RDS instance {{ $labels.db_instance_identifier }} has {{ $value }} connections"

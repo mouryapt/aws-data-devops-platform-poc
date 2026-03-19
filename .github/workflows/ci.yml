@@ -1,0 +1,82 @@
+name: CI — AWS Data DevOps Platform POC
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  AWS_DEFAULT_REGION: eu-west-2
+  AWS_ACCESS_KEY_ID: testing
+  AWS_SECRET_ACCESS_KEY: testing
+
+jobs:
+  terraform-validate:
+    name: Terraform Validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.7.0
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive terraform/
+
+      - name: Terraform Init (S3 module)
+        run: terraform init
+        working-directory: terraform/modules/s3_data_lake
+
+      - name: Terraform Validate (S3 module)
+        run: terraform validate
+        working-directory: terraform/modules/s3_data_lake
+
+      - name: Terraform Init (Lambda module)
+        run: terraform init
+        working-directory: terraform/modules/lambda_trigger
+
+      - name: Terraform Validate (Lambda module)
+        run: terraform validate
+        working-directory: terraform/modules/lambda_trigger
+
+  python-tests:
+    name: Python Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Lint with flake8
+        run: flake8 scripts/python/ --max-line-length=100 --ignore=E501
+
+      - name: Run pytest
+        run: pytest tests/ -v --tb=short
+
+  golang-build:
+    name: Golang Build & Vet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+
+      - name: Go Vet
+        run: go vet ./...
+        working-directory: scripts/golang
+
+      - name: Go Build
+        run: go build -v ./...
+        working-directory: scripts/golang
